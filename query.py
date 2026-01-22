@@ -1,19 +1,33 @@
 import os
 import faiss
 import pickle
-from dotenv import load_dotenv
+import streamlit as st
 from sentence_transformers import SentenceTransformer
 from groq import Groq
 
-load_dotenv()
+# ---------------- API KEY (CLOUD + LOCAL SAFE) ----------------
+api_key = None
 
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+# Prefer Streamlit secrets (Streamlit Cloud)
+if "GROQ_API_KEY" in st.secrets:
+    api_key = st.secrets["GROQ_API_KEY"]
+else:
+    # Fallback for local environment
+    api_key = os.getenv("GROQ_API_KEY")
 
+if not api_key:
+    raise RuntimeError("GROQ_API_KEY not found. Please set it in Streamlit secrets or environment variables.")
+
+client = Groq(api_key=api_key)
+
+# ---------------- VECTOR STORE PATHS ----------------
 VECTOR_INDEX_PATH = "vectorstore/index.faiss"
 CHUNKS_PATH = "vectorstore/chunks.pkl"
 
+# ---------------- EMBEDDING MODEL ----------------
 embed_model = SentenceTransformer("all-MiniLM-L6-v2")
 
+# ---------------- LOAD VECTOR STORE ----------------
 def load_vectorstore():
     if not os.path.exists(VECTOR_INDEX_PATH):
         return None, None
@@ -24,6 +38,7 @@ def load_vectorstore():
 
     return index, chunks
 
+# ---------------- ASK QUESTION ----------------
 def ask_question(question, top_k=3):
     index, chunks = load_vectorstore()
     if index is None:
